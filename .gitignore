@@ -1,0 +1,20 @@
+# macOS
+.DS_Store
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# 本地临时文件
+push_helper.py
+fill_editor.py
+
+# 历史遗留目录（远程已采用根目录布局）
+model-test-tool/
