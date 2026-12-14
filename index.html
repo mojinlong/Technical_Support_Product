@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>模型调用测试台</title>
+<style>
+  :root {
+    --bg: #f5f6f8;
+    --card: #ffffff;
+    --border: #e3e6ea;
+    --text: #1f2329;
+    --muted: #8a919c;
+    --accent: #3b82f6;
+    --accent-soft: #eaf1fe;
+    --success: #16a34a;
+    --success-soft: #e8f7ee;
+    --danger: #dc2626;
+    --danger-soft: #fdeaea;
+    --radius: 10px;
+    --mono: "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141619;
+      --card: #1d2026;
+      --border: #2b2f37;
+      --text: #e6e8eb;
+      --muted: #8a919c;
+      --accent: #60a5fa;
+      --accent-soft: #1e2a3d;
+      --success: #34d399;
+      --success-soft: #12261c;
+      --danger: #f87171;
+      --danger-soft: #2b1717;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.6;
+  }
+  header {
+    display: flex; align-items: center; gap: 12px; padding: 12px 20px;
+    background: var(--card); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10;
+  }
+  header h1 { font-size: 16px; font-weight: 600; margin: 0; }
+  header .spacer { flex: 1; }
+  .proxy-status { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .dot.ok { background: var(--success); }
+  .dot.err { background: var(--danger); }
+  input.proxy-input { font-size: 12px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--card); color: var(--text); width: 190px; }
+
+  .layout { display: grid; grid-template-columns: 1fr; gap: 16px; padding: 16px 20px; max-width: 1200px; margin: 0 auto; }
+  .panel.config { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
+  .panel.config h2, .panel.config .full { grid-column: 1 / -1; }
+  @media (max-width: 900px) { .panel.config { grid-template-columns: 1fr; } }
+
+  .panel { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+  .panel h2 { font-size: 14px; font-weight: 600; margin: 0 0 12px; }
+  .panel h3 { font-size: 13px; font-weight: 600; margin: 14px 0 8px; }
+  .panel h3:first-child { margin-top: 0; }
+
+  label.field { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  input[type="text"], input[type="password"], textarea, select {
+    width: 100%; padding: 7px 9px; border: 1px solid var(--border); border-radius: 6px;
+    background: var(--card); color: var(--text); font-size: 13px; font-family: inherit;
+  }
+  input:focus, textarea:focus, select:focus { outline: none; border-color: var(--accent); }
+  textarea { resize: vertical; font-family: inherit; }
+  textarea.mono, .mono { font-family: var(--mono); font-size: 12px; }
+
+  .radio-group { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 12px; }
+  .radio-group label {
+    display: flex; align-items: center; gap: 5px; padding: 5px 10px; font-size: 12px;
+    border: 1px solid var(--border); border-radius: 6px; cursor: pointer; user-select: none;
+  }
+  .radio-group input { display: none; }
+  .radio-group label.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+
+  button.primary {
+    width: 100%; padding: 10px; font-size: 14px; font-weight: 600; cursor: pointer;
+    background: var(--accent); color: #fff; border: none; border-radius: 8px;
+  }
+  button.primary:hover { filter: brightness(1.08); }
+  button.primary:disabled { opacity: 0.5; cursor: not-allowed; }
+  button.link { background: none; border: none; color: var(--accent); cursor: pointer; font-size: 12px; padding: 0; }
+  button.link:hover { text-decoration: underline; }
+
+  details.adv { margin-top: 12px; border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; }
+  details.adv summary { cursor: pointer; font-size: 12px; color: var(--muted); }
+
+  .result-card { border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-bottom: 10px; }
+  .result-card.err { border-color: var(--danger); background: var(--danger-soft); }
+  .result-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  .badge { font-size: 11px; padding: 1px 7px; border-radius: 10px; font-weight: 600; }
+  .badge.ok { background: var(--success-soft); color: var(--success); }
+  .badge.err { background: var(--danger); color: #fff; }
+  .meta { font-size: 12px; color: var(--muted); }
+  .result-text { font-size: 13px; white-space: pre-wrap; word-break: break-word; }
+  .json-view { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 10px; font-family: var(--mono); font-size: 11.5px; white-space: pre-wrap; word-break: break-all; max-height: 280px; overflow: auto; margin-top: 8px; }
+
+  table.history { width: 100%; border-collapse: collapse; font-size: 12px; }
+  table.history th, table.history td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  table.history th { color: var(--muted); font-weight: 500; }
+  table.history tr:hover td { background: var(--accent-soft); cursor: pointer; }
+  .empty { color: var(--muted); font-size: 13px; text-align: center; padding: 20px 0; }
+  .pager { display: flex; align-items: center; justify-content: flex-end; gap: 14px; padding-top: 12px; font-size: 12px; color: var(--muted); }
+  .pager .pager-spacer { flex: 1; }
+  .pager select { padding: 3px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--card); color: var(--text); font-size: 12px; }
+  .pager button.link[disabled] { opacity: 0.4; cursor: not-allowed; pointer-events: none; }
+
+  .clear-btn { float: right; }
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; vertical-align: -2px; margin-right: 6px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .hint { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .field-error { font-size: 11px; color: var(--danger); margin-top: 4px; display: none; }
+  .field-error.show { display: block; }
+  input.invalid, textarea.invalid { border-color: var(--danger); }
+  .radio-group.invalid { outline: 1px solid var(--danger); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>模型调用测试台</h1>
+  <div class="spacer"></div>
+  <div class="proxy-status">
+    <span class="dot" id="proxyDot"></span>
+    <span id="proxyLabel">代理未检测</span>
+    <input class="proxy-input" id="proxyBase" value="http://127.0.0.1:8765" placeholder="代理地址">
+  </div>
+</header>
+
+<div class="layout">
+  <!-- 连接与模型配置（置于最上方） -->
+  <div class="panel config">
+    <h2>连接配置</h2>
+
+    <div class="full" style="margin-bottom:10px;">
+      <label class="field">Base URL（目标 API）</label>
+      <input type="text" id="baseUrl" value="https://api.aionly.com">
+      <div class="field-error" id="baseUrlErr">请填写 Base URL</div>
+    </div>
+
+    <div style="margin-bottom:12px;">
+      <h3>协议</h3>
+      <div class="radio-group" id="protoGroup"></div>
+      <div class="field-error" id="protoErr">请选择协议</div>
+    </div>
+
+    <div style="margin-bottom:12px;">
+      <h3>鉴权方式</h3>
+      <div class="radio-group" id="authGroup"></div>
+      <div class="field-error" id="authErr">请选择鉴权方式</div>
+    </div>
+
+    <div style="margin-bottom:10px;">
+      <label class="field">API Key</label>
+      <input type="password" id="apiKey" placeholder="sk-... 或你的 Access Key">
+      <div class="field-error" id="apiKeyErr">当前鉴权方式需要填写 API Key</div>
+    </div>
+
+    <div style="margin-bottom:10px;">
+      <label class="field">模型 ID</label>
+      <input type="text" id="modelId" placeholder="例如 gpt-5.4 / claude-sonnet-4-6 / gemini-2.5-flash">
+      <div class="hint" id="modelHint"></div>
+      <div class="field-error" id="modelIdErr">请填写模型 ID</div>
+    </div>
+
+    <div class="full" style="margin-top:2px;">
+      <button class="primary" id="callBtn">发起调用</button>
+      <div class="hint" style="margin-top:8px;">请求经本地代理转发，规避浏览器 CORS 限制。</div>
+    </div>
+  </div>
+
+  <!-- 测试内容 -->
+  <div class="panel">
+    <h2>测试内容</h2>
+    <label class="field">用户消息（测试内容）</label>
+    <textarea id="userMsg" rows="4" placeholder="请输入要测试的内容…"></textarea>
+    <div class="field-error" id="userMsgErr">请填写测试内容</div>
+
+    <details class="adv">
+      <summary>高级参数（system prompt / 采样参数）</summary>
+      <div style="margin-top:10px;">
+        <label class="field">System prompt（可选）</label>
+        <textarea id="systemPrompt" rows="2" placeholder="You are a helpful assistant."></textarea>
+      </div>
+      <div class="row-3" style="margin-top:10px;">
+        <div>
+          <label class="field">temperature</label>
+          <input type="text" id="temperature" value="">
+        </div>
+        <div>
+          <label class="field">top_p</label>
+          <input type="text" id="topP" value="">
+        </div>
+        <div>
+          <label class="field">max_tokens</label>
+          <input type="text" id="maxTokens" value="">
+        </div>
+      </div>
+      <div style="margin-top:10px;">
+        <label class="field">额外 JSON 参数（可选，如思考参数 reasoning_effort / thinking / enable_thinking）</label>
+        <textarea class="mono" id="extraParams" rows="3" placeholder='{"reasoning_effort": "medium"}'></textarea>
+        <div class="field-error" id="extraParamsErr"></div>
+      </div>
+    </details>
+  </div>
+
+  <!-- 结果展示 -->
+  <div class="panel">
+    <h2>结果展示 <button class="link clear-btn" id="clearResult">清空</button></h2>
+    <div id="results"></div>
+  </div>
+
+  <!-- 历史记录 -->
+  <div class="panel">
+    <h2>历史记录 <button class="link clear-btn" id="clearHistory">清空历史</button></h2>
+    <div id="history"></div>
+  </div>
+</div>
+
+<script>
+const PROTOCOLS = [
+  { id: "chat",      name: "Chat Completions", method: "POST", path: "/v1/chat/completions",                      hint: "OpenAI 兼容，绝大多数文本/多模态模型" },
+  { id: "responses", name: "Responses",        method: "POST", path: "/v1/responses",                              hint: "OpenAI 新接口，仅 GPT 及兼容 Responses 的模型" },
+  { id: "messages",  name: "Messages",         method: "POST", path: "/v1/messages",                               hint: "Anthropic 兼容，Claude 全系" },
+  { id: "gemini",    name: "Gemini",           method: "POST", path: "/v1beta/models/{model}:generateContent",     hint: "Gemini 系列，model 拼入路径" },
+  { id: "models",    name: "模型列表",          method: "GET",  path: "/v1/models",                                 hint: "查询可用模型，无需 model ID" },
+];
+
+const AUTH_MODES = [
+  { id: "bearer", name: "Bearer",   desc: "Authorization: Bearer {key}" },
+  { id: "xapikey", name: "x-api-key", desc: "x-api-key: {key}" },
+  { id: "urlkey", name: "URL ?key=",  desc: "拼在 URL 参数 key={key}（Gemini）" },
+  { id: "none", name: "无鉴权",   desc: "不附加鉴权头" },
+];
+
+let state = { proto: "chat", auth: "bearer" };
+
+const $ = (id) => document.getElementById(id);
+
+function renderProtocols() {
+  const g = $("protoGroup");
+  g.innerHTML = "";
+  PROTOCOLS.forEach(p => {
+    const lb = document.createElement("label");
+    lb.innerHTML = `<input type="radio" name="proto" value="${p.id}"><span>${p.name}</span>`;
+    lb.onclick = () => { state.proto = p.id; renderProtocols(); updateModelHint(); $("protoGroup").classList.remove("invalid"); };
+    if (p.id === state.proto) lb.classList.add("active");
+    g.appendChild(lb);
+  });
+}
+function renderAuth() {
+  const g = $("authGroup");
+  g.innerHTML = "";
+  AUTH_MODES.forEach(a => {
+    const lb = document.createElement("label");
+    lb.innerHTML = `<input type="radio" name="auth" value="${a.id}"><span>${a.name}</span>`;
+    lb.onclick = () => { state.auth = a.id; renderAuth(); $("authGroup").classList.remove("invalid"); };
+    if (a.id === state.auth) lb.classList.add("active");
+    g.appendChild(lb);
+  });
+}
+function updateModelHint() {
+  const p = PROTOCOLS.find(x => x.id === state.proto);
+  $("modelHint").textContent = p ? p.hint : "";
+  $("modelId").disabled = (state.proto === "models");
+}
+
+function buildAuthHeader(key, url, proto) {
+  const mode = AUTH_MODES.find(a => a.id === state.auth);
+  let headers = {};
+  let finalUrl = url;
+  if (mode.id === "bearer" && key) headers["Authorization"] = "Bearer " + key;
+  else if (mode.id === "xapikey" && key) headers["x-api-key"] = key;
+  else if (mode.id === "urlkey" && key) finalUrl += (url.includes("?") ? "&" : "?") + "key=" + encodeURIComponent(key);
+  return { headers, finalUrl };
+}
+
+function num(v) { return v === "" || v === undefined || v === null ? undefined : Number(v); }
+
+// 智能解析测试内容：若为合法 JSON（对象/数组）则解析为结构，否则当普通字符串
+function smartParseContent(raw) {
+  const s = String(raw).trim();
+  if (!s) return raw;
+  if (s.startsWith("[") || s.startsWith("{")) {
+    try { return JSON.parse(s); } catch (e) { return raw; }
+  }
+  return raw;
+}
+
+function buildBody(proto, model, userMsg, systemPrompt) {
+  const temperature = num($("temperature").value);
+  const topP = num($("topP").value);
+  const maxTokens = num($("maxTokens").value);
+  let extra = {};
+  try {
+    const rawExtra = $("extraParams").value.trim();
+    if (rawExtra) {
+      let parsed;
+      try {
+        parsed = JSON.parse(rawExtra);
+      } catch (e) {
+        // 容错：用户可能只贴了字段片段（缺最外层 {}），尝试补全
+        try { parsed = JSON.parse("{" + rawExtra + "}"); }
+        catch (e2) { throw new Error("额外 JSON 参数格式错误：" + e2.message); }
+      }
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        extra = parsed;
+      } else {
+        throw new Error("额外 JSON 参数必须是对象（{...}）");
+      }
+    }
+  } catch (e) {
+    throw new Error(e.message);
+  }
+
+  const messages = [];
+  if (systemPrompt && systemPrompt.trim()) {
+    messages.push({ role: "system", content: systemPrompt.trim() });
+  }
+  messages.push({ role: "user", content: smartParseContent(userMsg) });
+
+  let body = {};
+  if (proto === "chat") {
+    body = { model, messages };
+    if (temperature !== undefined) body.temperature = temperature;
+    if (topP !== undefined) body.top_p = topP;
+    if (maxTokens !== undefined) body.max_tokens = maxTokens;
+  } else if (proto === "responses") {
+    body = { model, input: smartParseContent(userMsg) };
+    if (systemPrompt && systemPrompt.trim()) body.instructions = systemPrompt.trim();
+    if (temperature !== undefined) body.temperature = temperature;
+    if (topP !== undefined) body.top_p = topP;
+    if (maxTokens !== undefined) body.max_output_tokens = maxTokens;
+  } else if (proto === "messages") {
+    body = { model, messages: [{ role: "user", content: userMsg }] };
+    if (systemPrompt && systemPrompt.trim()) body.system = systemPrompt.trim();
+    if (temperature !== undefined) body.temperature = temperature;
+    if (topP !== undefined) body.top_p = topP;
+    body.max_tokens = maxTokens !== undefined ? maxTokens : 2048;
+  } else if (proto === "gemini") {
+    body = { contents: [{ role: "user", parts: [{ text: userMsg }] }] };
+    if (systemPrompt && systemPrompt.trim()) body.systemInstruction = { parts: [{ text: systemPrompt.trim() }] };
+    const gc = {};
+    if (temperature !== undefined) gc.temperature = temperature;
+    if (topP !== undefined) gc.topP = topP;
+    if (maxTokens !== undefined) gc.maxOutputTokens = maxTokens;
+    if (Object.keys(gc).length) body.generationConfig = gc;
+  }
+  return Object.assign(body, extra);
+}
+
+function extractResult(proto, data) {
+  // 返回 { text, usage }，usage 为展示字符串
+  let text = "";
+  let usageStr = "";
+  try {
+    if (proto === "chat") {
+      const msg = data.choices && data.choices[0] && data.choices[0].message;
+      text = (msg && msg.content) || "";
+      if (msg && msg.reasoning_content) text = "[思考]\n" + msg.reasoning_content + "\n\n[回答]\n" + text;
+      const u = data.usage;
+      if (u) usageStr = `prompt ${u.prompt_tokens} / completion ${u.completion_tokens} / total ${u.total_tokens}`;
+    } else if (proto === "responses") {
+      const outs = data.output || [];
+      text = outs.map(o => {
+        if (o.type === "message" && o.content) return o.content.map(c => c.text || "").join("");
+        if (o.type === "reasoning" && o.summary) return "[思考] " + o.summary.map(s => s.text || "").join("");
+        return "";
+      }).join("\n");
+      const u = data.usage;
+      if (u) usageStr = `input ${u.input_tokens} / output ${u.output_tokens} / total ${u.total_tokens}`;
+    } else if (proto === "messages") {
+      text = (data.content || []).map(c => c.text || "").join("");
+      const u = data.usage;
+      if (u) usageStr = `input ${u.input_tokens} / output ${u.output_tokens}`;
+      if (data.stop_reason) usageStr += ` / stop:${data.stop_reason}`;
+    } else if (proto === "gemini") {
+      const cand = data.candidates && data.candidates[0];
+      const parts = (cand && cand.content && cand.content.parts) || [];
+      text = parts.map(p => p.text || "").join("");
+      const u = data.usageMetadata;
+      if (u) usageStr = `prompt ${u.promptTokenCount} / output ${u.candidatesTokenCount} / total ${u.totalTokenCount}`;
+      if (cand && cand.finishReason) usageStr += ` / finish:${cand.finishReason}`;
+    } else if (proto === "models") {
+      const list = data.data || [];
+      text = list.map(m => m.id + (m.type ? "  (" + m.type + ")" : "")).join("\n");
+      usageStr = `共 ${list.length} 个模型`;
+    }
+  } catch (e) { /* 解析失败就展示原始 */ }
+  return { text, usageStr };
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+}
+
+function formatReqInfo(req) {
+  if (!req) return "";
+  const lines = [];
+  lines.push(req.method + " " + req.url);
+  lines.push("");
+  lines.push("—— Headers ——");
+  if (req.headers && Object.keys(req.headers).length) {
+    Object.keys(req.headers).forEach(k => lines.push(k + ": " + req.headers[k]));
+  } else {
+    lines.push("(无)");
+  }
+  lines.push("");
+  lines.push("—— Body ——");
+  if (req.body == null) {
+    lines.push("(无请求体)");
+  } else {
+    lines.push(typeof req.body === "string" ? req.body : JSON.stringify(req.body, null, 2));
+  }
+  return lines.join("\n");
+}
+
+function addResultCard({ ok, proto, model, ms, text, usageStr, httpStatus, raw, errMsg, req }) {
+  const p = PROTOCOLS.find(x => x.id === proto);
+  const div = document.createElement("div");
+  div.className = "result-card" + (ok ? "" : " err");
+  const timeLabel = (ms / 1000).toFixed(2) + "s";
+  const reqText = req ? escapeHtml(formatReqInfo(req)) : "";
+  div.innerHTML = `
+    <div class="result-head">
+      <span class="badge ${ok ? "ok" : "err"}">${ok ? "成功" : "失败"}</span>
+      <b>${model || "—"}</b>
+      <span class="meta">${p ? p.name : proto}</span>
+      <span class="meta">耗时 ${timeLabel}</span>
+      ${usageStr ? `<span class="meta">${escapeHtml(usageStr)}</span>` : ""}
+      ${!ok && httpStatus ? `<span class="meta">HTTP ${httpStatus}</span>` : ""}
+      <span style="flex:1"></span>
+      ${req ? `<button class="link" onclick="toggleBlock(this, '.req-view')">请求详情</button>` : ""}
+      <button class="link" onclick="toggleBlock(this, '.resp-view')">原始响应</button>
+    </div>
+    ${ok ? `<div class="result-text">${escapeHtml(text || "(空内容)")}</div>` : `<div class="result-text" style="color:var(--danger)">${escapeHtml(errMsg || "请求失败")}</div>`}
+    ${req ? `<div class="json-view req-view" style="display:none">${reqText}</div>` : ""}
+    <div class="json-view resp-view" style="display:none">${escapeHtml(raw)}</div>
+  `;
+  $("results").prepend(div);
+}
+
+function toggleBlock(btn, selector) {
+  const card = btn.closest(".result-card");
+  const block = card.querySelector(selector);
+  if (block) block.style.display = block.style.display === "none" ? "block" : "none";
+}
+
+function formatDateTime(ts) {
+  const d = new Date(ts);
+  if (isNaN(d.getTime())) return String(ts || "");
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
+function saveHistory(entry) {
+  let arr = [];
+  try { arr = JSON.parse(localStorage.getItem("model-test-history") || "[]"); } catch (e) {}
+  arr.unshift(entry);
+  if (arr.length > 500) arr = arr.slice(0, 500);
+  localStorage.setItem("model-test-history", JSON.stringify(arr));
+  renderHistory();
+}
+let historyPageSize = 10;
+let historyPage = 0;
+
+function renderHistory() {
+  let arr = [];
+  try { arr = JSON.parse(localStorage.getItem("model-test-history") || "[]"); } catch (e) {}
+  const box = $("history");
+  if (!arr.length) { box.innerHTML = `<div class="empty">暂无历史记录</div>`; return; }
+
+  const pageSize = historyPageSize;
+  const totalPages = Math.ceil(arr.length / pageSize);
+  if (historyPage >= totalPages) historyPage = totalPages - 1;
+  if (historyPage < 0) historyPage = 0;
+
+  const start = historyPage * pageSize;
+  const pageItems = arr.slice(start, start + pageSize);
+
+  let html = `<table class="history"><tr><th>时间</th><th>协议</th><th>模型</th><th>耗时</th><th>状态</th></tr>`;
+  pageItems.forEach(h => {
+    const pname = (PROTOCOLS.find(x => x.id === h.proto) || {}).name || h.proto || "—";
+    html += `<tr onclick="replayByTs(${h.ts})">
+      <td>${escapeHtml(formatDateTime(h.ts))}</td><td>${escapeHtml(pname)}</td><td>${escapeHtml(h.model)}</td>
+      <td>${escapeHtml(h.ms)}</td><td style="color:${h.ok ? "var(--success)" : "var(--danger)"}">${h.ok ? "成功" : "失败"}</td></tr>`;
+  });
+  html += `</table>`;
+
+  html += `<div class="pager">
+    <span>每页 <select onchange="changePageSize(this.value)">${[10,20,50,100].map(n => `<option value="${n}" ${n === pageSize ? "selected" : ""}>${n}</option>`).join("")}</select> 条</span>
+    <span class="pager-spacer"></span>
+    <button class="link" ${historyPage === 0 ? "disabled" : ""} onclick="changeHistoryPage(${historyPage - 1})">上一页</button>
+    <span>第 ${historyPage + 1} / ${totalPages} 页（共 ${arr.length} 条）</span>
+    <button class="link" ${historyPage >= totalPages - 1 ? "disabled" : ""} onclick="changeHistoryPage(${historyPage + 1})">下一页</button>
+  </div>`;
+
+  box.innerHTML = html;
+}
+
+function changePageSize(size) {
+  historyPageSize = Number(size);
+  historyPage = 0;
+  renderHistory();
+}
+
+function changeHistoryPage(p) {
+  historyPage = p;
+  renderHistory();
+}
+
+function replayByTs(ts) {
+  let arr = [];
+  try { arr = JSON.parse(localStorage.getItem("model-test-history") || "[]"); } catch (e) {}
+  const h = arr.find(x => x.ts === ts);
+  if (!h) return;
+  state.proto = h.proto;
+  state.auth = h.auth;
+  renderProtocols(); updateModelHint();
+  renderAuth();
+  $("modelId").value = h.model || "";
+  $("userMsg").value = h.userMsg || "";
+  $("systemPrompt").value = h.systemPrompt || "";
+  $("temperature").value = h.temperature || "";
+  $("topP").value = h.topP || "";
+  $("maxTokens").value = h.maxTokens || "";
+  $("extraParams").value = h.extra || "";
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+async function checkProxy() {
+  const base = $("proxyBase").value.trim();
+  const dot = $("proxyDot"), label = $("proxyLabel");
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 3000);
+    const r = await fetch(base + "/health", { signal: ctrl.signal });
+    clearTimeout(t);
+    if (r.ok) { dot.className = "dot ok"; label.textContent = "代理已连接"; }
+    else { dot.className = "dot err"; label.textContent = "代理异常"; }
+  } catch (e) {
+    dot.className = "dot err"; label.textContent = "代理未连接";
+  }
+}
+
+function clearErrors() {
+  document.querySelectorAll(".invalid").forEach(el => el.classList.remove("invalid"));
+  document.querySelectorAll(".field-error.show").forEach(el => el.classList.remove("show"));
+}
+
+function markError(inputId, errId, message) {
+  const input = $(inputId);
+  if (input) input.classList.add("invalid");
+  if (errId) {
+    const err = $(errId);
+    if (err) { err.textContent = message; err.classList.add("show"); }
+  } else if (input) {
+    // 无独立提示元素时，在输入框后插入提示
+    const err = document.createElement("div");
+    err.className = "field-error show";
+    err.textContent = message;
+    input.insertAdjacentElement("afterend", err);
+  }
+}
+
+async function doCall() {
+  const key = $("apiKey").value.trim();
+  const model = $("modelId").value.trim();
+  const baseUrl = $("baseUrl").value.trim().replace(/\/+$/, "");
+  const userMsg = $("userMsg").value.trim();
+  const proto = state.proto;
+  const p = PROTOCOLS.find(x => x.id === proto);
+
+  // 清除所有旧错误标记
+  clearErrors();
+
+  let hasError = false;
+
+  if (!baseUrl) {
+    markError("baseUrl", "baseUrlErr", "请填写 Base URL");
+    hasError = true;
+  }
+  if (!proto || !p) {
+    markError("protoGroup", "protoErr", "请选择协议");
+    hasError = true;
+  }
+  if (!state.auth || !AUTH_MODES.find(a => a.id === state.auth)) {
+    markError("authGroup", "authErr", "请选择鉴权方式");
+    hasError = true;
+  }
+  if ((state.auth === "bearer" || state.auth === "xapikey" || state.auth === "urlkey") && !key) {
+    markError("apiKey", "apiKeyErr", "当前鉴权方式需要填写 API Key");
+    hasError = true;
+  }
+  if (proto !== "models" && !model) {
+    markError("modelId", "modelIdErr", "请填写模型 ID");
+    hasError = true;
+  }
+  if (!userMsg && proto !== "models") {
+    markError("userMsg", "userMsgErr", "请填写测试内容");
+    hasError = true;
+  }
+
+  if (hasError) return;
+
+  let path = p.path.replace("{model}", model);
+  const url = baseUrl + path;
+  const { headers, finalUrl } = buildAuthHeader(key, url, proto);
+
+  let body;
+  try { body = (proto === "models") ? null : buildBody(proto, model, userMsg, $("systemPrompt").value); }
+  catch (e) { markError("extraParams", "extraParamsErr", e.message); return; }
+
+  const req = { method: p.method, url: finalUrl, headers, body };
+
+  const btn = $("callBtn");
+  btn.disabled = true;
+  btn.innerHTML = `<span class="spinner"></span>调用中…`;
+
+  const start = performance.now();
+  let ok = false, status = 0, raw = "", errMsg = "";
+  try {
+    const payload = { url: finalUrl, method: p.method, headers, body, stream: false };
+    const r = await fetch($("proxyBase").value.trim() + "/proxy", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    status = r.status;
+    raw = await r.text();
+    ok = r.ok;
+    if (!ok) {
+      try { const j = JSON.parse(raw); errMsg = (j.error && (j.error.message || j.error)) || JSON.stringify(j); }
+      catch (e) { errMsg = raw; }
+    }
+  } catch (e) {
+    ok = false; errMsg = "代理请求失败（请确认本地代理已启动）：" + e.message;
+  }
+  const ms = Math.round(performance.now() - start);
+
+  let text = "", usageStr = "";
+  if (ok && raw) {
+    try {
+      const j = JSON.parse(raw);
+      const r2 = extractResult(proto, j);
+      text = r2.text; usageStr = r2.usageStr;
+    } catch (e) { /* 非 JSON，直接展示 */ text = raw; }
+  }
+
+  addResultCard({ ok, proto, model, ms, text, usageStr, httpStatus: status, raw, errMsg, req });
+
+  saveHistory({
+    ts: Date.now(),
+    proto: proto, auth: state.auth, model, ms: (ms/1000).toFixed(2)+"s", ok,
+    userMsg, systemPrompt: $("systemPrompt").value,
+    temperature: $("temperature").value, topP: $("topP").value,
+    maxTokens: $("maxTokens").value, extra: $("extraParams").value
+  });
+
+  btn.disabled = false;
+  btn.innerHTML = "发起调用";
+}
+
+// 初始化
+renderProtocols();
+renderAuth();
+updateModelHint();
+renderHistory();
+checkProxy();
+$("proxyBase").addEventListener("change", checkProxy);
+$("callBtn").addEventListener("click", doCall);
+$("clearResult").addEventListener("click", () => { $("results").innerHTML = ""; });
+$("clearHistory").addEventListener("click", () => { localStorage.removeItem("model-test-history"); renderHistory(); });
+
+// 输入/选择时清除对应错误标记
+["baseUrl", "apiKey", "modelId", "userMsg", "extraParams"].forEach(id => {
+  $(id).addEventListener("input", () => { $(id).classList.remove("invalid"); });
+});
+</script>
+</body>
+</html>
