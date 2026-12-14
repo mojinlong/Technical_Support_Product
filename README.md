@@ -5,7 +5,6 @@
 ## 文件结构
 
 ```
-model-test-tool/
 ├── index.html   # 单页前端（无构建、无第三方依赖，直接浏览器打开）
 ├── proxy.py     # 本地代理（Python 标准库，规避浏览器 CORS 限制）
 └── start.sh     # 一键启动脚本（启动代理 + 打开页面）
@@ -16,7 +15,6 @@ model-test-tool/
 ### 一键启动（推荐）
 
 ```bash
-cd model-test-tool
 ./start.sh                 # 默认端口 8765
 ./start.sh 9000            # 指定端口
 ```
@@ -26,7 +24,6 @@ cd model-test-tool
 ### 手动启动
 
 ```bash
-cd model-test-tool
 python3 proxy.py                 # 默认 http://127.0.0.1:8765
 # 或指定端口
 python3 proxy.py --port 9000
@@ -34,7 +31,7 @@ python3 proxy.py --port 9000
 
 然后直接用浏览器打开 `index.html`，或 `open index.html`。
 
-### 3. 配置并调用
+### 配置并调用
 
 1. 页面右上角确认代理地址为 `http://127.0.0.1:8765`（启动后显示"代理已连接"）。
 2. 选择**协议**：Chat Completions / Responses / Messages / Gemini / 模型列表。
